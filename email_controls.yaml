@@ -128,3 +128,10 @@ lilinjie11:
   communities:
     openeuler:
       all: false
+
+# zhangzepin@huawei.com (sig-intelligence committer，openeuler/jiuwen-deepsearch)：
+# 负责仓库已迁移，退订 openEuler 社区所有汇总邮件
+zhang-zepin:
+  communities:
+    openeuler:
+      all: false
