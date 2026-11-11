@@ -24,6 +24,10 @@ fi
 # Print current commit for debugging
 echo "Current commit: $(git rev-parse --short HEAD)"
 
+# Drop the archive of a previous build: git reset --hard leaves untracked files alone,
+# so a non-DRY_RUN build would otherwise upload stale test HTML as an artifact
+rm -f test_output.tar.gz
+
 # Load Python 3.11 environment
 source python3.11.env.sh
 
