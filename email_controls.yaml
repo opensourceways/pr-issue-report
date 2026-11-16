@@ -135,3 +135,12 @@ zhang-zepin:
   communities:
     openeuler:
       all: false
+
+# zhaoxc0502@thundersoft.com (sig-Edge maintainer，赵秀成)：退订 openEuler 社区所有汇总邮件
+# 注意：来信邮箱写的是 zhoaxc0502@thundersoft.com，与 sig-info.yaml 里的
+# zhaoxc0502@thundersoft.com 仅 ao/oa 顺序不同，按同一人处理；
+# 报表按 get_user_id() 取 gitee_id，因此键必须写 Elvis（atomgit_id 为 elvis）
+Elvis:
+  communities:
+    openeuler:
+      all: false
