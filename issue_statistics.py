@@ -37,13 +37,9 @@ def get_repos_issues_mapping(config=None, sigs=None):
             'page': page,
             'per_page': 100
         }
-        r = requests.get(url, params=params, timeout=30)
-        if r.status_code != 200:
-            log.logger.error('Fail to get enterprise issues list.')
-            return
-        else:
-            enterprise_issues += r.json()['data']
-        if len(r.json()['data']) < 100:
+        data = requests_get_json(url, params=params)
+        enterprise_issues += data['data']
+        if len(data['data']) < 100:
             break
         page += 1
     return {x['link'].split('/', 3)[3]: x for x in enterprise_issues}
@@ -205,6 +201,9 @@ def issue_statistics(data_dir, sigs, repos_issues_mapping, compare_dict, config=
         if not email_address:
             log.logger.warning('Cannot find email address for {}, skipping'.format(receiver))
             continue
+        if not is_valid_email(email_address):
+            log.logger.warning('Invalid email address for {}: {}, skipping'.format(receiver, email_address))
+            continue
         html_parts = []
         if want_maintainer:
             html_m = generate_issue_html(maintainer_issue_dict[receiver], receiver, 'maintainer', compare_dict)
@@ -222,15 +221,18 @@ def issue_statistics(data_dir, sigs, repos_issues_mapping, compare_dict, config=
             email_sent_count += 1
             continue
         actual_receivers = [redirect_email] if test_mode else [email_address]
-        send_email('', receiver, actual_receivers,
-                   config['mail_subject_issue'],
-                   body_text=config['mail_body_issue'],
-                   html_content=merged_html)
+        sent = send_email('', receiver, actual_receivers,
+                          config['mail_subject_issue'],
+                          body_text=config['mail_body_issue'],
+                          html_content=merged_html)
         email_sent_count += 1
-        if test_mode:
-            log.logger.info('[TEST MODE] Issue email {} of {} sent to {}'.format(email_sent_count, MAX_EMAILS, redirect_email))
+        target = redirect_email if test_mode else email_address
+        if not sent:
+            log.logger.error('Issue email {} to {} failed'.format(email_sent_count, target))
+        elif test_mode:
+            log.logger.info('[TEST MODE] Issue email {} of {} sent to {}'.format(email_sent_count, MAX_EMAILS, target))
         else:
-            log.logger.info('Issue email {} sent to {}'.format(email_sent_count, email_address))
+            log.logger.info('Issue email {} sent to {}'.format(email_sent_count, target))
 
 
 # ---------------------------------------------------------------------------

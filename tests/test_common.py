@@ -978,9 +978,10 @@ class TestSendEmail:
         monkeypatch.setattr('common.smtplib.SMTP_SSL', lambda host, port, timeout: mock_smtp)
         monkeypatch.setattr('common.MIMEMultipart', MagicMock())
 
-        send_email(str(xlsx), 'testuser', ['test@example.com'],
-                   subject='Test Subject')
+        result = send_email(str(xlsx), 'testuser', ['test@example.com'],
+                            subject='Test Subject')
 
+        assert result is True
         mock_server.login.assert_called_once_with('test_user', 'test_pass')
         mock_server.sendmail.assert_called_once()
 
@@ -1037,8 +1038,25 @@ class TestSendEmail:
         monkeypatch.setattr('common.smtplib.SMTP_SSL', lambda host, port, timeout: mock_smtp)
         monkeypatch.setattr('common.MIMEMultipart', MagicMock())
 
-        # Should not raise
-        send_email(str(xlsx), 'testuser', ['test@example.com'])
+        # Should not raise, and the failure must be reported to the caller
+        assert send_email(str(xlsx), 'testuser', ['test@example.com']) is False
+
+    def test_invalid_recipients_are_dropped(self, tmp_path, set_smtp_env, monkeypatch):
+        """Addresses without a domain (bad sig-info data) never reach the SMTP server."""
+        html = tmp_path / 'test.html'
+        xlsx = tmp_path / 'test.xlsx'
+        html.write_text('<html><body>Content</body></html>', encoding='utf-8')
+        xlsx.write_text('fake')
+
+        mock_server = MagicMock()
+        mock_smtp = MagicMock()
+        mock_smtp.__enter__ = MagicMock(return_value=mock_server)
+        mock_smtp.__exit__ = MagicMock(return_value=False)
+        monkeypatch.setattr('common.smtplib.SMTP_SSL', lambda host, port, timeout: mock_smtp)
+        monkeypatch.setattr('common.MIMEMultipart', MagicMock())
+
+        assert send_email(str(xlsx), 'baduser', ['zxf_0731']) is False
+        mock_server.sendmail.assert_not_called()
 
     def test_link_mark_up_is_not_rewritten(self, tmp_path, set_smtp_env, monkeypatch):
         """send_email passes the report HTML through verbatim.

@@ -845,6 +845,19 @@ def excel_optimization(filepath, compare_dict, is_issue=False, extra_header=None
 # Email sending
 # ---------------------------------------------------------------------------
 
+_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+
+def is_valid_email(address):
+    """
+    Check whether an address looks like a deliverable email (local part + domain).
+    Guards against data errors such as a missing '@' in sig-info.yaml.
+    :param address: address to check
+    :return: True when the address has the shape local@domain.tld
+    """
+    return bool(address and _EMAIL_RE.match(str(address).strip()))
+
+
 def send_email(xlsx_file, nickname, receivers, subject='openEuler 待处理PR汇总',
                body_text='以下是您参与openEuler社区的SIG仓库下待处理的PR，烦请您及时跟进',
                html_content=None):
@@ -856,7 +869,16 @@ def send_email(xlsx_file, nickname, receivers, subject='openEuler 待处理PR汇
     :param subject: email subject
     :param body_text: greeting text in email body
     :param html_content: optional HTML string; if provided, use it instead of reading from xlsx
+    :return: True when the SMTP server accepted the message, False otherwise
     """
+    valid_receivers = [r for r in receivers if is_valid_email(r)]
+    invalid_receivers = [r for r in receivers if r not in valid_receivers]
+    if invalid_receivers:
+        log.logger.error('Invalid email address(es) for {}, dropped: {}'.format(nickname, invalid_receivers))
+    if not valid_receivers:
+        log.logger.error('No valid recipient for {} ({}), email not sent'.format(nickname, receivers))
+        return False
+    receivers = valid_receivers
     username = os.getenv('email_username', '').strip()
     port = int(os.getenv('smtp_port', '465').strip())
     host = os.getenv('smtp_host', '').strip()
@@ -890,8 +912,51 @@ def send_email(xlsx_file, nickname, receivers, subject='openEuler 待处理PR汇
                 server.login(username, password)
                 server.sendmail(sender, receivers, msg.as_string())
         log.logger.info('Sent report email to: {}'.format(receivers))
-    except smtplib.SMTPException as e:
-        log.logger.error(e)
+        return True
+    except (smtplib.SMTPException, OSError) as e:
+        log.logger.error('Failed to send report email to {}: {}'.format(receivers, e))
+        return False
+
+
+# ---------------------------------------------------------------------------
+# HTTP helpers
+# ---------------------------------------------------------------------------
+
+HTTP_TIMEOUT = 60
+HTTP_RETRIES = 3
+HTTP_RETRY_DELAY = 5
+
+
+def requests_get_json(url, params=None, timeout=HTTP_TIMEOUT, retries=HTTP_RETRIES,
+                      retry_delay=HTTP_RETRY_DELAY):
+    """
+    GET a JSON document, retrying transient network errors and non-200 responses.
+    The weekly run fetches thousands of pages from ipb.osinfra.cn; a single slow
+    response used to abort the whole report, so every attempt is retried with a
+    growing delay before the caller sees an error.
+    :param url: request URL
+    :param params: query parameters
+    :param timeout: per-attempt read timeout in seconds
+    :param retries: total number of attempts
+    :param retry_delay: base delay between attempts, multiplied by the attempt number
+    :return: decoded JSON body
+    :raises RuntimeError: when every attempt fails
+    """
+    last_error = None
+    for attempt in range(1, retries + 1):
+        try:
+            r = requests.get(url, params=params, timeout=timeout)
+            if r.status_code == 200:
+                return r.json()
+            last_error = 'HTTP {}'.format(r.status_code)
+        except (requests.RequestException, ValueError) as e:
+            last_error = '{}: {}'.format(type(e).__name__, e)
+        log.logger.warning('GET {} failed (attempt {}/{}): {}'.format(
+            url, attempt, retries, last_error))
+        if attempt < retries:
+            time.sleep(retry_delay * attempt)
+    raise RuntimeError('Failed to fetch {} after {} attempts: {}'.format(
+        url, retries, last_error))
 
 
 # ---------------------------------------------------------------------------

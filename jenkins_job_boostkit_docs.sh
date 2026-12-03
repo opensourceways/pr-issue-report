@@ -7,20 +7,29 @@
 set -e
 
 # Initialize or update git repository
-REPO_URL=https://github.com/opensourceways/pr-issue-report.git
-BRANCH=lei_dev
-if [[ ! -d .git ]]; then
-    git init &> /dev/null
-    git remote add origin "$REPO_URL"
-    git config http.retry 2
-    git fetch --depth=1 origin "$BRANCH" || exit 1
-    git checkout -b "$BRANCH" "origin/$BRANCH" || exit 1
-else
-    git remote set-url origin "$REPO_URL"
-    git config http.retry 2
-    git fetch origin --recurse-submodules=no --progress --prune
-    git reset --hard "origin/$BRANCH"
+# GitCode is the primary source for the domestic CI node; GitHub stays as a fallback.
+GITCODE_URL=${GITCODE_URL:-https://gitcode.com/lei0308/pr-statistics-report.git}
+GITHUB_URL=${GITHUB_URL:-https://github.com/opensourceways/pr-issue-report.git}
+REPO_URL=${REPO_URL:-$GITCODE_URL}
+BRANCH=${BRANCH:-prod}
+
+# The node occasionally sees HTTP/2 resets from GitHub; HTTP/1.1 is more stable
+git config --global http.version HTTP/1.1 || true
+git config --global http.lowSpeedLimit 1000 || true
+git config --global http.lowSpeedTime 60 || true
+
+fetch_branch() {
+    local url=$1
+    [[ -d .git ]] || git init &> /dev/null
+    git remote set-url origin "$url" 2>/dev/null || git remote add origin "$url"
+    git fetch --depth=1 origin "$BRANCH"
+}
+
+if ! fetch_branch "$REPO_URL"; then
+    echo "WARNING: fetch from $REPO_URL failed, falling back to $GITHUB_URL"
+    fetch_branch "$GITHUB_URL" || { echo "ERROR: cannot fetch $BRANCH"; exit 1; }
 fi
+git checkout -B "$BRANCH" FETCH_HEAD
 
 # Print current commit for debugging
 echo "Current commit: $(git rev-parse --short HEAD)"

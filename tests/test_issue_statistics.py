@@ -60,11 +60,30 @@ class TestGetReposIssuesMapping:
         assert len(result) == 101
 
     def test_api_failure(self, monkeypatch):
-        """Non-200 status returns None."""
+        """Non-200 after every retry raises instead of returning partial data."""
         mock_resp = MagicMock()
         mock_resp.status_code = 500
         monkeypatch.setattr('issue_statistics.requests.get', lambda url, params, timeout: mock_resp)
-        assert get_repos_issues_mapping() is None
+        monkeypatch.setattr('time.sleep', lambda seconds: None)
+        with pytest.raises(RuntimeError):
+            get_repos_issues_mapping()
+
+    def test_retries_transient_failure(self, monkeypatch):
+        """A transient non-200 is retried and the next attempt succeeds."""
+        statuses = iter([500, 200])
+
+        def mock_get(url, params, timeout):
+            resp = MagicMock()
+            resp.status_code = next(statuses)
+            resp.json.return_value = {'data': [
+                {'link': 'https://gitcode.com/openeuler/r/issues/7', 'title': 'retried'}
+            ]}
+            return resp
+
+        monkeypatch.setattr('issue_statistics.requests.get', mock_get)
+        monkeypatch.setattr('time.sleep', lambda seconds: None)
+        result = get_repos_issues_mapping()
+        assert result['openeuler/r/issues/7']['title'] == 'retried'
 
     def test_empty_result(self, monkeypatch):
         """No open issues returns empty dict."""

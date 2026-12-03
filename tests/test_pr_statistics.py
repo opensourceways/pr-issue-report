@@ -55,12 +55,30 @@ class TestGetReposPullsMapping:
         assert len(result) == 101
 
     def test_api_failure(self, monkeypatch):
-        """When API returns non-200, return None."""
+        """Non-200 after every retry raises instead of returning partial data."""
         mock_resp = MagicMock()
         mock_resp.status_code = 500
         monkeypatch.setattr('pr_statistics.requests.get', lambda url, params, timeout: mock_resp)
+        monkeypatch.setattr('time.sleep', lambda seconds: None)
+        with pytest.raises(RuntimeError):
+            get_repos_pulls_mapping()
+
+    def test_retries_transient_failure(self, monkeypatch):
+        """A transient non-200 is retried and the next attempt succeeds."""
+        statuses = iter([500, 200])
+
+        def mock_get(url, params, timeout):
+            resp = MagicMock()
+            resp.status_code = next(statuses)
+            resp.json.return_value = {'data': [
+                {'link': 'https://gitcode.com/openeuler/r/pulls/1', 'title': 'retried'}
+            ]}
+            return resp
+
+        monkeypatch.setattr('pr_statistics.requests.get', mock_get)
+        monkeypatch.setattr('time.sleep', lambda seconds: None)
         result = get_repos_pulls_mapping()
-        assert result is None
+        assert result['openeuler/r/pulls/1']['title'] == 'retried'
 
     def test_empty_result(self, monkeypatch):
         """No open PRs."""
