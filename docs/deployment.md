@@ -93,6 +93,7 @@ QA 汇总的趋势区默认只在周三构建生成。想提前看效果，不�
 
 - **日志里大量 `Skip pulls boostkit/xxx: HTTP 403`**：正常。约 49 个私有仓库当前 token 不可见，已跳过。要覆盖需给 token 账号加仓库成员权限。
 - **BoostKit 报表没有"PR处理率"行**：正常。dsapi.osinfra.cn 不支持 boostkit，配置为 `processed_rate: none`。
+- **sig-FlagOS 等 SIG 的 src-openeuler-sig 仓库不出现在报表里**：报表侧已适配，`communities.yaml` 的 openEuler `orgs` 包含 `src-openeuler-sig`，目录解析会带上这些仓库。报表只展示数据接口返回的条目，ipb / Quick-Issue 目前还没有这些仓库的 PR / Issue 数据，所以暂时没有内容；等数据接入后无需再改报表脚本。
 - **某 SIG 整组缺失**：先看该 SIG 的 `sig-info.yaml` 是否存在且格式正确（BoostKit 以它为仓库清单来源，`repo_source: sig_info`）。
 - **某人收不到邮件**：按序排查——① 其 gitcode_id 是否在 `<community>/email_mapping.yaml` 中且邮箱非空；② `email_controls.yaml` 是否配置了退订；③ 日志中是否有 `does not match any email address` 警告（说明 sig-info.yaml 里没填邮箱）。
 - **GitCode API 报错/限流**：确认 `GITCODE_TOKEN` 有效；实测全量 320 次调用约 2 分钟，无 429。资料汇总与 QA 汇总 job 会各自再跑一轮全量抓取，所以 BoostKit 的三个 job 建议错开调度，避免同时打 API。

@@ -4,7 +4,9 @@
 openeuler:
   display_name: openEuler
   community_repo: https://gitcode.com/openeuler/community.git
-  orgs: [openeuler, src-openeuler]
+  # src-openeuler-sig 的仓库（如 sig-FlagOS、sig-openstack、sig-ROS 下的仓库）已登记在 community 仓库的
+  # sig/<SIG>/src-openeuler-sig/ 目录，提前纳入目录解析；ipb / GitCode 接口有数据后报表会自动带上
+  orgs: [openeuler, src-openeuler, src-openeuler-sig]
   repo_source: dir_walk            # 遍历 sig/<Sig>/<org>/**/*.yaml 发现仓库
   data_source: ipb                 # 聚合接口 ipb.osinfra.cn
   cla_label: openeuler-cla/yes

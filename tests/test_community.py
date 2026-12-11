@@ -31,7 +31,7 @@ class TestLoadCommunityConfig:
         config = load_community_config()
         assert config['name'] == 'openeuler'
         assert config['data_source'] == 'ipb'
-        assert config['orgs'] == ['openeuler', 'src-openeuler']
+        assert config['orgs'] == ['openeuler', 'src-openeuler', 'src-openeuler-sig']
         assert config['cla_label'] == 'openeuler-cla/yes'
 
     def test_boostkit_config(self):
@@ -255,6 +255,24 @@ class TestGetSigsCommunityLayouts:
         repos = {repo for sig in sigs for repo in sig['repositories']}
         assert 'openeuler/ai-framework' in repos
         assert 'src-openeuler/base-tools' in repos
+
+    def test_openeuler_sig_org_dir(self, tmp_path, monkeypatch):
+        """openEuler tree also resolves src-openeuler-sig/ repos; unknown org dirs are ignored."""
+        (tmp_path / 'community/sig/sig-FlagOS/src-openeuler-sig/f').mkdir(parents=True)
+        (tmp_path / 'community/sig/sig-FlagOS/src-openeuler-sig/f/FlagAttention.yaml').write_text('', encoding='utf-8')
+        (tmp_path / 'community/sig/sig-FlagOS/src-openeuler/other').mkdir(parents=True)
+        (tmp_path / 'community/sig/sig-FlagOS/src-openeuler/other/other.yaml').write_text('', encoding='utf-8')
+        (tmp_path / 'community/sig/sig-FlagOS/src-openeuler-unknown').mkdir(parents=True)
+        (tmp_path / 'community/sig/sig-FlagOS/src-openeuler-unknown/unknown.yaml').write_text('', encoding='utf-8')
+        (tmp_path / 'community/sig/sig-FlagOS/README.md').write_text('', encoding='utf-8')
+        monkeypatch.chdir(tmp_path)
+
+        sigs, sigs_list = get_sigs(load_community_config('openeuler'))
+        flagos = next(sig for sig in sigs if sig['name'] == 'sig-FlagOS')
+        assert flagos['repositories'] == ['src-openeuler-sig/FlagAttention', 'src-openeuler/other']
+
+        # repos of the new org pass the org check used when collecting PR / issue rows
+        assert 'src-openeuler-sig' in [org.lower() for org in load_community_config('openeuler')['orgs']]
 
 
 # ---------------------------------------------------------------------------
