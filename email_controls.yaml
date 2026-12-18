@@ -144,3 +144,8 @@ Elvis:
   communities:
     openeuler:
       all: false
+
+# yangyanchao6@huawei.com (sig-Computing maintainer，sig-Computing/A-Tune/sig-Long committer)：
+# 完全退订所有汇总邮件
+yang_yanchao:
+  all: false
